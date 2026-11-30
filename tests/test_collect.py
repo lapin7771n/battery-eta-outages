@@ -420,6 +420,40 @@ def test_alerts_budget(tmp_path):
     assert all(b - a >= 0.5 - 1e-9 for a, b in zip(times, times[1:], strict=False))
 
 
+def test_a_failed_overview_is_retried_at_the_next_run(tmp_path):
+    operators = all_alerts_operators()
+
+    def throttle(api):
+        api.status[OVERVIEW] = 429
+        api.headers[OVERVIEW] = {"retry-after": "60"}
+
+    for name, fail, retried in (
+        ("error", lambda api: api.errors.add(OVERVIEW), True),
+        ("http-500", lambda api: api.status.update({OVERVIEW: 500}), True),
+        ("429, retry after a minute", throttle, False),
+    ):
+        api = FakeAlerts()
+        kwargs = {"alerts_get": api.get, "clock": api.clock.time, "sleep": api.clock.sleep}
+        folder = tmp_path / name
+        fail(api)
+
+        failed, _ = alerts_run(operators, folder, api)
+        assert api.paths() == [OVERVIEW], name
+        assert not failed["poltava-oe"]["ok"], name
+
+        api.errors.clear()
+        api.status.clear()
+        api.headers.clear()
+        api.reset()
+        later, _ = next_run(operators, folder, 10, **kwargs)
+        assert api.paths()[:1] == ([OVERVIEW] if retried else []), name
+        assert later["poltava-oe"]["ok"] is retried, name
+
+        api.reset()
+        next_run(operators, folder, 20, **kwargs)
+        assert api.paths() == [], name
+
+
 def test_alerts_refetches_what_changed_is_six_hours_old_or_lacks_a_file_for_today(tmp_path):
     api = FakeAlerts()
     operators = all_alerts_operators(failing={"dtek-krem"})

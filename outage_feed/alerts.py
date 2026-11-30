@@ -290,6 +290,8 @@ async def run_pass(
     pass was under ``PASS_EVERY - PASS_SLACK`` ago or alerts.energy asked us to wait. A 429, a low daily
     quota or passing ``deadline`` (on ``clock``) ends the pass; what it fetched so far is kept. A 429 pauses
     passes until its ``Retry-After``, a low daily quota until the daily reset.
+    A pass whose overview gives no change keys (and set no pause) restores the previous
+    ``alertsCheckedAt``, so the next run tries the overview again.
     ``started`` is the ``clock`` reading taken with ``now``.
     """
     started = clock() if started is None else started
@@ -354,6 +356,11 @@ async def run_pass(
         keys = _change_keys(overview.body) if overview is not None else None
         if keys is None:
             outcome.failed = set(wanted)
+            if "alertsRetryAfter" not in meta:
+                if "alertsCheckedAt" in old_index:
+                    meta["alertsCheckedAt"] = old_index["alertsCheckedAt"]
+                else:
+                    meta.pop("alertsCheckedAt", None)
             return outcome
 
         for op_id, (slug, initiator) in wanted.items():
