@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.13"
 
 [[package]]
@@ -169,7 +169,7 @@ dev = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "ukraine-energy-monitor", git = "https://github.com/fastiuk/ukraine-energy-monitor?rev=v0.6.1" }]
+requires-dist = [{ name = "ukraine-energy-monitor", git = "https://github.com/fastiuk/ukraine-energy-monitor?rev=v0.7.1" }]
 
 [package.metadata.requires-dev]
 dev = [{ name = "pytest", specifier = ">=8" }]
@@ -611,8 +611,8 @@ wheels = [
 
 [[package]]
 name = "ukraine-energy-monitor"
-version = "0.6.1"
-source = { git = "https://github.com/fastiuk/ukraine-energy-monitor?rev=v0.6.1#af18fe2dac4a0132e7e6ea8e8608b643e3640b70" }
+version = "0.7.1"
+source = { git = "https://github.com/fastiuk/ukraine-energy-monitor?rev=v0.7.1#61973f6bd16221bba59c90764e355791b8a6f119" }
 dependencies = [
     { name = "aiohttp" },
     { name = "certifi" },

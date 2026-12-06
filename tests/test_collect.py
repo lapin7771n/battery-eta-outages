@@ -990,6 +990,40 @@ class FakePage:
         yield self.body
 
 
+def test_kyiv_oblast_publishes_all_queues_from_the_current_dtek_mirror(tmp_path, monkeypatch):
+    # Hard-code the new upstream endpoint so this test rejects a downgrade to the old 404 URL.
+    url = "https://raw.githubusercontent.com/uapowerguardkit/outage-data-ua/main/data/kyiv-region.json"
+    queues = tuple(f"{group}.{subgroup}" for group in range(1, 7) for subgroup in (1, 2))
+    stamp = int(at(NOW.date(), 0).timestamp())
+    first_hour = {"5.2": 1, "6.1": 2, "6.2": 3}
+    rows = {
+        f"GPV{queue}": {str(h): "no" if h == first_hour.get(queue, 4) else "yes" for h in range(1, 25)}
+        for queue in queues
+    }
+    session = FakeSession({url: json.dumps({
+        "lastUpdated": NOW.isoformat(),
+        "fact": {"data": {str(stamp): rows}, "today": stamp},
+    })})
+    monkeypatch.setattr("outage_feed.collect.new_session", lambda: session)
+
+    async def unexpected_alerts(*args, **kwargs):
+        pytest.fail("A fresh Kyiv Oblast mirror should not consume Alerts Energy quota")
+
+    index, out = run([OPERATORS_BY_ID["dtek-krem"]], tmp_path, alerts_get=unexpected_alerts)
+
+    assert session.asked == [url]
+    assert index["dtek-krem"]["ok"] is True
+    assert index["dtek-krem"]["source"] == "outage-data-ua kyiv-region"
+    selected = json.loads((out / "dtek-krem.json").read_text())
+    mirror = json.loads((out / "dtek-krem@dtek-mirror.json").read_text())
+    assert tuple(selected) == queues
+    assert selected == mirror
+    for queue, hour in first_hour.items():
+        assert selected[queue]["today"]["slots"] == [
+            {"start": (hour - 1) * 60, "end": hour * 60, "type": "Definite"}
+        ]
+
+
 def test_the_dtek_page_and_mirror_are_fetched_once_for_dnem_and_cek(tmp_path, monkeypatch):
     def off_in_hour(hour):
         return {str(h): "no" if h == hour else "yes" for h in range(1, 25)}
